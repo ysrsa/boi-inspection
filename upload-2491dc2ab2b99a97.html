@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>BOI Inspection - Shrijee</title>
+<meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="upload-253e1f0b244dcfd7.png">
+<link rel="apple-touch-icon" href="upload-253e1f0b244dcfd7.png">
+<meta name="apple-mobile-web-app-title" content="BOI">
+<style>
+html,body{margin:0;height:100%;background:#0f172a;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+#wait{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0f172a;color:#fff;padding:24px;text-align:center}
+#wait img{width:92px;height:92px;border-radius:22px}
+#wait h1{font-size:19px;margin:0}
+#wait p{font-size:14px;color:#cbd5e1;margin:0;max-width:300px;line-height:1.45}
+#wait a,#wait button{display:none;box-sizing:border-box;width:100%;max-width:280px;padding:14px;border:0;border-radius:14px;font:700 15px system-ui;text-decoration:none;background:#c2410c;color:#fff}
+#wait.help a,#wait.help button{display:block}
+#wait.help a{background:#fff;color:#0f172a}
+#wait #way{background:#2563eb}#wait #way[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="wait"><img src="upload-253e1f0b244dcfd7.png" alt="BOI"><h1>BOI Inspection</h1><p id="msg">Opening...</p><button id="again" type="button">Try again</button><button id="way" type="button"></button><a id="direct">Open in the browser</a></div>
+<script>
+const EXEC = 'https://script.google.com/a/macros/shrijee.com/s/AKfycbym0CMsEeZ4NqGM4IEb8CuwP054qCIr-5j-iUgEb0_PcIaPensw6JQIdeJrEEEwlwYIsw/exec';
+const box = document.getElementById('wait'), msg = document.getElementById('msg');
+/* With several Google accounts in the browser Google can show "Sorry, unable to open the file" in place of the app.
+   Then, after a tap, the app is opened apart from those accounts (a "credentialless" frame) and this phone remembers it.
+   Such a frame forgets everything when it closes, so this page keeps the login and the unsent work and gives them only to the app inside it. */
+const WAY = 'boi_open_way', TOK = 'boi_page_tok', ALT_OK = 'credentialless' in HTMLIFrameElement.prototype;
+const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
+let alt = ALT_OK && ls.get(WAY) === 'alt', frame = null, timer = 0, up = false;
+const way = document.getElementById('way');
+function help() {
+  if (up) return;
+  msg.textContent = navigator.onLine ? 'The app has not opened yet. This can happen when more than one Google account is signed in on this phone.' : 'The app has not opened yet. Check the internet and try again.';
+  way.textContent = alt ? 'Open the usual way' : 'Open without Google accounts'; way.hidden = !ALT_OK; box.classList.add('help');
+}
+const soon = ms => { clearTimeout(timer); timer = setTimeout(help, ms); };
+function open_() {   // always tries: a phone can say "offline" while the net works
+  up = false; box.classList.remove('help'); box.style.display = 'flex'; msg.textContent = 'Opening...';
+  if (frame) frame.remove();
+  frame = document.createElement('iframe'); frame.title = 'BOI Inspection'; frame.allow = 'camera; microphone; clipboard-write; web-share; fullscreen';
+  if (alt) frame.credentialless = true;
+  frame.style.visibility = 'hidden'; const mine = frame; frame.onload = () => { if (mine === frame && !up) soon(8000); };
+  frame.src = EXEC; document.body.appendChild(frame); soon(25000);
+}
+// unsent checklist lines and photos, kept by this page
+let db = null;
+const store = () => db || (db = new Promise((ok, no) => { const r = indexedDB.open('boi-page', 1); r.onupgradeneeded = () => r.result.createObjectStore('q', { keyPath: 'k', autoIncrement: true }); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; no(r.error); }; }));
+const work = (mode, f) => store().then(d => new Promise((ok, no) => { const t = d.transaction('q', mode), r = f(t.objectStore('q')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }));
+async function answer(d) {
+  if (d.do === 'hello') return { tok: ls.get(TOK) || '' };
+  if (d.do === 'tok') { ls.set(TOK, String(d.v || '')); return {}; }
+  if (d.do === 'add') { await work('readwrite', q => q.add(d.v)); return {}; }
+  if (d.do === 'all') return { v: await work('readonly', q => q.getAll()) };
+  if (d.do === 'del') { await work('readwrite', q => q.delete(d.v)); return {}; }
+  throw new Error('unknown');
+}
+// only the BOI app inside this page is heard
+const inside = w => { for (let i = 0; w && frame && i < 6; i++) { if (w === frame.contentWindow) return true; if (w === w.parent) return false; w = w.parent; } return false; };
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.boi !== 1 || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.googleusercontent\.com$/.test(e.origin) || !inside(e.source)) return;
+  if (!up) { up = true; clearTimeout(timer); box.style.display = 'none'; frame.style.visibility = 'visible'; }
+  const say = m => e.source.postMessage(Object.assign({ boiPage: 1, id: d.id }, m), e.origin);
+  answer(d).then(m => say(Object.assign({ ok: true }, m)), () => say({ ok: false }));
+});
+way.onclick = () => { alt = !alt; ls.set(WAY, alt ? 'alt' : ''); open_(); };
+document.getElementById('direct').href = EXEC;
+document.getElementById('again').onclick = open_;
+addEventListener('online', () => { if (!up && box.classList.contains('help')) open_(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+open_();
+</script>
+</body>
+</html>
